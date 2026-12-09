@@ -1,0 +1,10 @@
+[project]
+name = "task-notes-agent"
+version = "0.1.0"
+description = "Stateful Task & Notes Organizer Agent built with LangGraph ReAct, SqliteSaver, and astream_events."
+readme = "README.md"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
