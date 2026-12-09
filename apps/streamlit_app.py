@@ -1,4 +1,4 @@
-"""Streamlit web UI with persistent thread memory and live token streaming."""
+"""Modern SaaS-style Streamlit web application for the Task & Notes Organizer Agent."""
 
 from __future__ import annotations
 
@@ -24,99 +24,191 @@ from agent.utils.db import (
     query_tasks,
 )
 
-CUSTOM_CSS = """
+WEBSITE_CSS = """
 <style>
+    /* Hide default Streamlit chrome for a clean web-app look */
+    #MainMenu, footer, [data-testid="stToolbar"] { visibility: hidden; height: 0; }
+    [data-testid="stSidebar"] { display: none; }
+
     .block-container {
-        padding-top: 1.75rem;
+        padding-top: 1.2rem;
         padding-bottom: 2rem;
-        max-width: 1180px;
+        max-width: 1320px;
     }
-    .hero-banner {
-        background: linear-gradient(135deg, #131926 0%, #0F172A 100%);
-        border: 1px solid rgba(16, 185, 129, 0.28);
+
+    /* Top SaaS Navigation Bar */
+    .navbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: rgba(19, 25, 38, 0.92);
+        border: 1px solid rgba(255, 255, 255, 0.08);
         border-radius: 14px;
-        padding: 1.2rem 1.5rem;
-        margin-bottom: 1.2rem;
+        padding: 0.9rem 1.4rem;
+        margin-bottom: 1.25rem;
+        backdrop-filter: blur(10px);
     }
-    .hero-title {
-        font-size: 1.6rem;
+    .brand-wrap {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+    }
+    .brand-mark {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        background: linear-gradient(135deg, #10B981, #059669);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        color: #06281E;
+        font-size: 0.95rem;
+    }
+    .brand-title {
+        font-size: 1.15rem;
         font-weight: 700;
         color: #F9FAFB;
-        margin: 0;
+        line-height: 1.2;
     }
-    .hero-subtitle {
+    .brand-sub {
+        font-size: 0.78rem;
         color: #9CA3AF;
-        font-size: 0.9rem;
-        margin-top: 0.3rem;
-        margin-bottom: 0.65rem;
     }
-    .status-pill {
-        display: inline-block;
+    .nav-pills {
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+    }
+    .nav-pill {
         font-size: 0.74rem;
         font-weight: 600;
         color: #34D399;
         background: rgba(16, 185, 129, 0.12);
-        border: 1px solid rgba(16, 185, 129, 0.35);
+        border: 1px solid rgba(16, 185, 129, 0.3);
         border-radius: 999px;
-        padding: 0.18rem 0.68rem;
-        margin-right: 0.45rem;
+        padding: 0.25rem 0.75rem;
     }
-    .kpi-card {
+    .nav-pill-muted {
+        font-size: 0.74rem;
+        color: #CBD5E1;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 999px;
+        padding: 0.25rem 0.75rem;
+    }
+
+    /* Stat Strip */
+    .stat-card {
         background: #131926;
-        border: 1px solid rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.07);
         border-radius: 12px;
-        padding: 0.85rem 1.05rem;
+        padding: 0.8rem 1rem;
         margin-bottom: 1rem;
     }
-    .kpi-label {
-        font-size: 0.72rem;
+    .stat-label {
+        font-size: 0.7rem;
         text-transform: uppercase;
-        letter-spacing: 0.05em;
+        letter-spacing: 0.06em;
         color: #9CA3AF;
-        margin-bottom: 0.2rem;
     }
-    .kpi-value {
-        font-size: 1.15rem;
+    .stat-value {
+        font-size: 1.2rem;
+        font-weight: 700;
+        color: #F3F4F6;
+        margin-top: 0.15rem;
+    }
+
+    /* Right Drawer Task & Note Cards */
+    .item-card {
+        background: #131926;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 10px;
+        padding: 0.75rem 0.9rem;
+        margin-bottom: 0.6rem;
+    }
+    .item-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    .item-title {
+        font-size: 0.9rem;
         font-weight: 600;
         color: #F3F4F6;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+    }
+    .item-meta {
+        font-size: 0.75rem;
+        color: #9CA3AF;
+        margin-top: 0.25rem;
+    }
+    .badge-high {
+        font-size: 0.68rem; font-weight: 700; color: #FCA5A5;
+        background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35);
+        border-radius: 6px; padding: 0.1rem 0.45rem;
+    }
+    .badge-medium {
+        font-size: 0.68rem; font-weight: 700; color: #93C5FD;
+        background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(59, 130, 246, 0.35);
+        border-radius: 6px; padding: 0.1rem 0.45rem;
+    }
+    .badge-low {
+        font-size: 0.68rem; font-weight: 700; color: #CBD5E1;
+        background: rgba(148, 163, 184, 0.15); border: 1px solid rgba(148, 163, 184, 0.35);
+        border-radius: 6px; padding: 0.1rem 0.45rem;
+    }
+
+    div.stButton > button {
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        font-size: 0.82rem;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    div.stButton > button:hover {
+        border-color: #10B981;
     }
 </style>
 """
 
 
-def _render_hero() -> None:
+def _render_navbar(thread_id: str, model_name: str) -> None:
     st.markdown(
-        """
-        <div class="hero-banner">
-            <div class="hero-title">Task &amp; Notes Organizer Agent</div>
-            <div class="hero-subtitle">
-                Persistent SQLite memory across sessions with live token-by-token streaming
+        f"""
+        <div class="navbar">
+            <div class="brand-wrap">
+                <div class="brand-mark">TN</div>
+                <div>
+                    <div class="brand-title">TaskFlow Workspace</div>
+                    <div class="brand-sub">Persistent AI Task &amp; Notes Organizer</div>
+                </div>
             </div>
-            <span class="status-pill">SqliteSaver Checkpointing</span>
-            <span class="status-pill">astream_events v2</span>
+            <div class="nav-pills">
+                <span class="nav-pill">SqliteSaver Active</span>
+                <span class="nav-pill">Token Stream v2</span>
+                <span class="nav-pill-muted">Thread: {html.escape(thread_id)}</span>
+                <span class="nav-pill-muted">{html.escape(model_name)}</span>
+            </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
 
-def _render_kpis(thread_id: str, open_tasks: int, notes_count: int, model_name: str) -> None:
+def _render_stats(open_count: int, done_count: int, notes_count: int, thread_id: str) -> None:
     cards = [
-        ("Active Thread", thread_id),
-        ("Open Tasks", str(open_tasks)),
+        ("Open Tasks", str(open_count)),
+        ("Completed Tasks", str(done_count)),
         ("Saved Notes", str(notes_count)),
-        ("LLM Model", model_name),
+        ("Active Session", thread_id),
     ]
     cols = st.columns(4)
     for col, (label, val) in zip(cols, cards):
         col.markdown(
             f"""
-            <div class="kpi-card">
-                <div class="kpi-label">{html.escape(label)}</div>
-                <div class="kpi-value" title="{html.escape(val)}">{html.escape(val)}</div>
+            <div class="stat-card">
+                <div class="stat-label">{html.escape(label)}</div>
+                <div class="stat-value">{html.escape(val)}</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -146,7 +238,7 @@ async def _run_streaming_turn(
     status_placeholder: Any,
     answer_placeholder: Any,
 ) -> tuple[str, list[str]]:
-    """Run one turn via astream_events(v2) and stream tokens live into Streamlit."""
+    """Run one turn via astream_events(v2) and stream tokens live into the web UI."""
     DEFAULT_CHECKPOINT_DB.parent.mkdir(parents=True, exist_ok=True)
     config = {
         "configurable": {"thread_id": thread_id},
@@ -168,8 +260,8 @@ async def _run_streaming_turn(
             node_name = event.get("metadata", {}).get("langgraph_node")
 
             if ev_type == "on_tool_start":
-                label = f"Running tool: `{event['name']}`..."
-                tool_events.append(label)
+                label = f"Executing `{event['name']}`..."
+                tool_events.append(event["name"])
                 status_placeholder.info(label)
             elif ev_type == "on_tool_end":
                 status_placeholder.empty()
@@ -184,26 +276,60 @@ async def _run_streaming_turn(
     return full_text, tool_events
 
 
-def _render_board_tab() -> None:
-    """Display live tasks and notes stored in workspace.db."""
-    col_tasks, col_notes = st.columns(2)
-    with col_tasks:
-        st.subheader("Tasks")
-        status_filter = st.selectbox("Filter Status", ["open", "done", "all"], index=0)
-        tasks = query_tasks(DEFAULT_WORKSPACE_DB, status=status_filter)
-        if tasks:
-            st.dataframe(tasks, use_container_width=True)
-        else:
-            st.info("No tasks match this filter yet.")
+def _render_live_drawer() -> None:
+    """Render live Tasks and Notes cards on the right side panel."""
+    with st.container(border=True):
+        st.subheader("Live Tasks & Notes")
 
-    with col_notes:
-        st.subheader("Notes")
-        keyword = st.text_input("Search Notes", placeholder="Filter by keyword or tag...")
-        notes = find_notes(DEFAULT_WORKSPACE_DB, keyword=keyword)
-        if notes:
-            st.dataframe(notes, use_container_width=True)
-        else:
-            st.info("No notes found.")
+        drawer_tab_tasks, drawer_tab_notes = st.tabs(["Tasks", "Notes"])
+
+        with drawer_tab_tasks:
+            status_filter = st.radio(
+                "View", ["open", "done", "all"], horizontal=True, label_visibility="collapsed"
+            )
+            tasks = query_tasks(DEFAULT_WORKSPACE_DB, status=status_filter)
+            if not tasks:
+                st.caption("No tasks found for this filter.")
+            for task in tasks[:10]:
+                prio = str(task["priority"]).lower()
+                badge_cls = (
+                    "badge-high"
+                    if prio == "high"
+                    else "badge-medium"
+                    if prio == "medium"
+                    else "badge-low"
+                )
+                due = f" | Due: {task['due_date']}" if task.get("due_date") else ""
+                st.markdown(
+                    f"""
+                    <div class="item-card">
+                        <div class="item-header">
+                            <span class="item-title">#{task['id']} {html.escape(task['title'])}</span>
+                            <span class="{badge_cls}">{html.escape(prio.upper())}</span>
+                        </div>
+                        <div class="item-meta">Status: {html.escape(task['status'])}{html.escape(due)}</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+        with drawer_tab_notes:
+            kw = st.text_input("Search notes", placeholder="Keyword or tag...", label_visibility="collapsed")
+            notes = find_notes(DEFAULT_WORKSPACE_DB, keyword=kw)
+            if not notes:
+                st.caption("No notes saved yet.")
+            for note in notes[:8]:
+                tags = f"Tags: {note['tags']}" if note.get("tags") else "No tags"
+                st.markdown(
+                    f"""
+                    <div class="item-card">
+                        <div class="item-title">{html.escape(note['title'])}</div>
+                        <div class="item-meta">{html.escape(note['content'][:140])}</div>
+                        <div class="item-meta">{html.escape(tags)}</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
 
 
 def main() -> None:
@@ -211,62 +337,86 @@ def main() -> None:
     settings = get_settings()
     ensure_workspace_db(DEFAULT_WORKSPACE_DB)
 
-    st.set_page_config(page_title="Task & Notes Agent", layout="wide")
-    st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
-    _render_hero()
-
-    st.sidebar.header("Session Memory")
-    thread_id = st.sidebar.text_input("Thread ID", value="work-session").strip() or "default"
-    recursion_limit = st.sidebar.slider(
-        "Max ReAct Steps", min_value=8, max_value=40, value=settings.default_recursion_limit, step=2
+    st.set_page_config(
+        page_title="TaskFlow Workspace",
+        layout="wide",
+        initial_sidebar_state="collapsed",
     )
+    st.markdown(WEBSITE_CSS, unsafe_allow_html=True)
 
-    st.sidebar.divider()
-    st.sidebar.subheader("Sample Multi-Turn Prompts")
-    samples = [
-        "Add a task to review the LangGraph PR.",
-        "Set that task's priority to high and list all open tasks.",
-        "Save a note titled 'Streaming Rule' saying always filter astream_events by langgraph_node.",
-    ]
-    selected_sample = None
-    for idx, text in enumerate(samples):
-        if st.sidebar.button(text, key=f"sample_{idx}", use_container_width=True):
-            selected_sample = text
+    # Top controls row (Session Thread & Limit)
+    ctrl_col1, ctrl_col2 = st.columns([3, 1])
+    with ctrl_col1:
+        thread_id = (
+            st.text_input(
+                "Session Thread ID (persists across restarts)",
+                value="work-session",
+                placeholder="e.g. work-session, personal, sprint-1",
+            ).strip()
+            or "default"
+        )
+    with ctrl_col2:
+        recursion_limit = st.number_input(
+            "Max Steps", min_value=8, max_value=40, value=settings.default_recursion_limit, step=2
+        )
+
+    _render_navbar(thread_id, settings.groq_model)
 
     open_tasks = query_tasks(DEFAULT_WORKSPACE_DB, status="open")
+    done_tasks = query_tasks(DEFAULT_WORKSPACE_DB, status="done")
     all_notes = find_notes(DEFAULT_WORKSPACE_DB, keyword="")
-    _render_kpis(thread_id, len(open_tasks), len(all_notes), settings.groq_model)
+    _render_stats(len(open_tasks), len(done_tasks), len(all_notes), thread_id)
 
-    tab_chat, tab_board = st.tabs(["Chat & Live Stream", "Tasks & Notes Board"])
+    main_col, drawer_col = st.columns([1.85, 1.15], gap="large")
 
-    with tab_board:
-        _render_board_tab()
+    with drawer_col:
+        _render_live_drawer()
 
-    with tab_chat:
-        history = _load_thread_history(thread_id)
-        for msg in history:
-            with st.chat_message(msg["role"]):
-                st.markdown(msg["content"])
+    with main_col:
+        with st.container(border=True):
+            st.subheader("AI Assistant")
 
-        prompt = st.chat_input("Ask to add, update, or summarize tasks & notes...") or selected_sample
-        if prompt:
-            with st.chat_message("user"):
-                st.markdown(prompt)
-            with st.chat_message("assistant"):
-                status_box = st.empty()
-                answer_box = st.empty()
-                _, tools_used = asyncio.run(
-                    _run_streaming_turn(
-                        thread_id=thread_id,
-                        prompt=prompt,
-                        recursion_limit=recursion_limit,
-                        status_placeholder=status_box,
-                        answer_placeholder=answer_box,
-                    )
-                )
-                if tools_used:
-                    st.caption("Tools used: " + " -> ".join(tools_used))
-            st.rerun()
+            quick_prompts = [
+                ("Add PR Task", "Add a task to review the LangGraph PR."),
+                ("Raise Priority", "Set that task's priority to high and list all open tasks."),
+                ("Save Note", "Save a note titled 'Streaming Rule' saying always filter astream_events by langgraph_node."),
+                ("Daily Brief", "Summarize all my open tasks and recent notes."),
+            ]
+            btn_cols = st.columns(len(quick_prompts))
+            selected_quick = None
+            for col, (label, full_prompt) in zip(btn_cols, quick_prompts):
+                if col.button(label, use_container_width=True):
+                    selected_quick = full_prompt
+
+            history = _load_thread_history(thread_id)
+            chat_box = st.container(height=420, border=False)
+            with chat_box:
+                if not history:
+                    st.info("Start a conversation or click a quick action above. Memory is saved per Thread ID.")
+                for msg in history:
+                    with st.chat_message(msg["role"]):
+                        st.markdown(msg["content"])
+
+            prompt = st.chat_input("Tell TaskFlow what to add, update, or summarize...") or selected_quick
+            if prompt:
+                with chat_box:
+                    with st.chat_message("user"):
+                        st.markdown(prompt)
+                    with st.chat_message("assistant"):
+                        status_box = st.empty()
+                        answer_box = st.empty()
+                        _, tools_used = asyncio.run(
+                            _run_streaming_turn(
+                                thread_id=thread_id,
+                                prompt=prompt,
+                                recursion_limit=int(recursion_limit),
+                                status_placeholder=status_box,
+                                answer_placeholder=answer_box,
+                            )
+                        )
+                        if tools_used:
+                            st.caption("Tools executed: " + " -> ".join(tools_used))
+                st.rerun()
 
 
 if __name__ == "__main__":
